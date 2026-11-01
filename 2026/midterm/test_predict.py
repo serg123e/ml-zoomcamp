@@ -22,6 +22,6 @@ risky = {
 }
 
 for name, wave in [('calm', calm), ('risky', risky)]:
-    response = requests.post(URL, json=wave, timeout=10)
+    response = requests.post(URL, json=wave, timeout=30)  # cloud cold start takes ~5 s
     response.raise_for_status()
     print(name, response.json())

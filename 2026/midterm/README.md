@@ -65,7 +65,7 @@ The full analysis is in [`notebook.ipynb`](notebook.ipynb).
 
 ## Results
 
-| Model | CV AUC | Test AUC (v1.6), 95% CI |
+| Model | CV AUC (mean ± sd over 5 folds) | Test AUC (v1.6), 95% CI |
 |---|---|---|
 | **XGBoost** | **0.842 ± 0.013** | 0.812 (0.75–0.88) |
 | Random forest | 0.835 ± 0.016 | 0.816 (0.74–0.88) |
@@ -75,10 +75,14 @@ The full analysis is in [`notebook.ipynb`](notebook.ipynb).
 
 - **Final model:** XGBoost with `max_depth=6, min_child_weight=20, n_estimators=300,
   learning_rate=0.03`.
-- **The simple formula comes surprisingly close.** Most of the signal is "expected damage vs HP
-  left", and ML adds about +0.05 AUC in cross-validation.
-- **The test set is small** (74 deaths), so its confidence intervals overlap. Models are chosen
-  by cross-validation.
+- **XGBoost really beats the formula on the older versions.** On the same folds and the same
+  players it wins in all 5 folds, by +0.035 to +0.063. A paired bootstrap over players (2000
+  resamples) gives a difference of **+0.050, 95% CI +0.038 to +0.061**. The pooled out-of-fold
+  AUC of XGBoost is 0.840 (95% CI 0.829–0.853).
+- **The simple formula still comes close.** Most of the signal is "expected damage vs HP left".
+- **On the newest version the advantage is not proven.** The test set has only 12 players and
+  74 deaths: XGBoost 0.812 vs formula 0.795, a difference of +0.017 with 95% CI −0.024 to
+  +0.121. That is why models are chosen by cross-validation.
 
 The service flags a wave as `high_risk` when the probability is ≥ 0.3. On the test version that
 flags 6.5% of waves. 46% of the flagged waves end in death (the base rate is 12%), and they
@@ -103,6 +107,7 @@ death prediction.
 | `predict.py` | FastAPI web service |
 | `test_predict.py` | sends two example waves to the service |
 | `Dockerfile`, `pyproject.toml`, `uv.lock` | environment and container |
+| `modal_app.py` | deploys the service to the cloud (Modal) |
 | `retention.ipynb`, `prepare_retention.py`, `data/first_games.csv` | side study on returning players |
 
 ## How to run
@@ -110,8 +115,10 @@ death prediction.
 You need [uv](https://docs.astral.sh/uv/) 0.10+ and, for the container, Docker.
 
 ```bash
-cd 2026/midterm
+git clone https://github.com/serg123e/ml-zoomcamp.git
+cd ml-zoomcamp/2026/midterm
 uv sync                      # creates .venv with the locked dependencies (Python 3.11)
+source .venv/bin/activate    # optional: then `python train.py` works without `uv run`
 ```
 
 **Train** (about 30 s; prints the test AUC and writes `model.bin`):
@@ -157,3 +164,25 @@ curl -X POST http://localhost:9696/predict -H 'Content-Type: application/json' -
 ```
 
 The interactive docs are at http://localhost:9696/docs, and `GET /health` is a liveness check.
+
+## Cloud deployment
+
+The service runs on [Modal](https://modal.com) (serverless, CPU):
+**https://serg123e--corovans-death.us-east.modal.run**
+
+```bash
+uv run python test_predict.py https://serg123e--corovans-death.us-east.modal.run/predict
+curl https://serg123e--corovans-death.us-east.modal.run/health
+```
+
+The interactive docs are at https://serg123e--corovans-death.us-east.modal.run/docs. When
+nobody uses the service, Modal stops the container, so the first request after a pause waits
+about 5 s for a cold start.
+
+To deploy your own copy, use [`modal_app.py`](modal_app.py). It runs the same `predict.py`
+and `model.bin` with the dependencies from `uv.lock`:
+
+```bash
+uvx modal setup                  # once: create a Modal account and log in
+uvx modal deploy modal_app.py    # builds the image and prints your URL
+```

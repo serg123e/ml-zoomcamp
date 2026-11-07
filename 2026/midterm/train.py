@@ -3,7 +3,7 @@
 Same setup as the best model in notebook.ipynb: XGBoost on all features,
 parameters picked by 5-fold cross-validation grouped by player.
 First fits on sessions before TEST_FROM and reports AUC on the newest
-game version, then refits on all data for the saved model.
+game versions, then refits on all data for the saved model.
 
 Usage: python train.py [waves_csv] [output_bin]
 """
@@ -18,7 +18,7 @@ from sklearn.pipeline import make_pipeline
 
 from features import TARGET, add_features, feature_columns, to_dicts
 
-TEST_FROM = '2026-08-16'  # game version 1.6 and later
+TEST_FROM = '2026-10-14'  # game versions 1.7 and later
 XGB_PARAMS = dict(
     n_estimators=300, learning_rate=0.03, max_depth=6, min_child_weight=20,
     subsample=0.8, colsample_bytree=0.8, n_jobs=8, random_state=1, verbosity=0,

@@ -25,10 +25,10 @@ ROC AUC.
 The game uploads every session (one run, from start to death) as JSON with a list of events:
 `wave_start`, `player_damaged`, `guard_killed`, `card_picked`, `player_died` and so on.
 
-`prepare_data.py` turns 1052 sessions from 459 players (May–October 2026) into
+`prepare_data.py` turns 1163 sessions from 477 players (May–November 2026) into
 [`data/waves.csv`](data/waves.csv):
 
-- **one row = one wave a player started.** That gives 9404 rows;
+- **one row = one wave a player started.** That gives 10964 rows;
 - **features describe the state *before* the wave starts**, so nothing from the wave itself
   leaks in: wave number and size, HP, upgrade cards owned, gold, damage taken in the previous
   wave, the player's earlier sessions and best wave;
@@ -48,9 +48,11 @@ The full analysis is in [`notebook.ipynb`](notebook.ipynb).
 
 - **EDA:** death rate by wave, HP, cards and game version. Low HP relative to max HP and heavy
   damage in the previous wave are the strongest single signals.
-- **Version drift:** game balance changed between versions 1.1 and 1.6. Because of that, the
-  test set is **time-based**: the newest version 1.6 (sessions from 2026-08-16, 635 waves,
-  12 players). All earlier sessions are used for training.
+- **Version drift:** game balance changed between versions 1.1 and 1.8. For example, 1.7 changed
+  how many guards come in each wave. Because of that, the test set is **time-based**: the newest
+  versions 1.7 and 1.8 (sessions from 2026-10-14, 1560 waves, 23 players). These sessions came
+  in after the features and the model had been chosen. All earlier sessions are used for
+  training.
 - **Validation:** 5-fold cross-validation **grouped by player**, so the same player is never in
   both train and validation.
 - **Feature engineering** ([`features.py`](features.py)): expected damage per wave =
@@ -65,28 +67,37 @@ The full analysis is in [`notebook.ipynb`](notebook.ipynb).
 
 ## Results
 
-| Model | CV AUC (mean ± sd over 5 folds) | Test AUC (v1.6), 95% CI |
+| Model | CV AUC (mean ± sd over 5 folds) | Test AUC (v1.7–1.8), 95% CI |
 |---|---|---|
-| **XGBoost** | **0.842 ± 0.013** | 0.812 (0.75–0.88) |
-| Random forest | 0.835 ± 0.016 | 0.816 (0.74–0.88) |
-| Logistic regression | 0.816 ± 0.019 | 0.796 (0.72–0.87) |
-| Decision tree | 0.796 ± 0.012 | 0.753 (0.68–0.86) |
-| Formula (no ML) | 0.792 ± 0.013 | 0.795 (0.65–0.85) |
+| **XGBoost** | **0.839 ± 0.011** | **0.783 (0.67–0.82)** |
+| Random forest | 0.834 ± 0.013 | 0.749 (0.64–0.79) |
+| Logistic regression | 0.817 ± 0.016 | 0.566 (0.49–0.66) |
+| Decision tree | 0.790 ± 0.013 | 0.729 (0.62–0.77) |
+| Formula (no ML) | 0.792 ± 0.019 | 0.728 (0.56–0.80) |
 
 - **Final model:** XGBoost with `max_depth=6, min_child_weight=20, n_estimators=300,
   learning_rate=0.03`.
-- **XGBoost really beats the formula on the older versions.** On the same folds and the same
-  players it wins in all 5 folds, by +0.035 to +0.063. A paired bootstrap over players (2000
-  resamples) gives a difference of **+0.050, 95% CI +0.038 to +0.061**. The pooled out-of-fold
-  AUC of XGBoost is 0.840 (95% CI 0.829–0.853).
-- **The simple formula still comes close.** Most of the signal is "expected damage vs HP left".
-- **On the newest version the advantage is not proven.** The test set has only 12 players and
-  74 deaths: XGBoost 0.812 vs formula 0.795, a difference of +0.017 with 95% CI −0.024 to
-  +0.121. That is why models are chosen by cross-validation.
+- **XGBoost really beats the formula.** On the same folds and the same players it wins in all
+  5 folds, by +0.039 to +0.065. A paired bootstrap over players (2000 resamples) gives a
+  difference of **+0.048, 95% CI +0.035 to +0.061**. On the test it wins too: 0.783 vs 0.728,
+  +0.055 with 95% CI +0.002 to +0.138. The test has only 23 players, so the size of that gain
+  is uncertain.
+- **The simple formula still comes close in CV.** Most of the signal is "expected damage vs HP
+  left".
+- **The test is harder than CV, for two reasons:**
+  - version 1.7 has far fewer guards per wave, e.g. 11 instead of 31 on wave 15. Logistic
+    regression adds raw counts such as `guards` linearly, so on 1.7 it breaks (0.57). The trees
+    are much less affected;
+  - two fans played 65% of the test waves, and on them XGBoost scores 0.84, as in CV. The other
+    21 players, mostly newcomers, get 0.69. 10 of their 57 deaths happen on the very first guard
+    with full HP, probably because the player walked away. Nothing in the telemetry predicts
+    that.
 
-The service flags a wave as `high_risk` when the probability is ≥ 0.3. On the test version that
-flags 6.5% of waves. 46% of the flagged waves end in death (the base rate is 12%), and they
-contain 26% of all deaths.
+The service flags a wave as `high_risk` when the probability is ≥ 0.3. The threshold was set on
+the older versions. On the test it flags only 1.9% of waves: 27% of them end in death (the base
+rate is 7%), but they hold only 7% of all deaths. The model trained without 1.7–1.8 predicts
+5.4% risk on average there, while 7.1% of waves end in death. The saved `model.bin` is trained
+on all sessions, 1.7–1.8 included.
 
 ### Side study: will a new player come back?
 
@@ -160,7 +171,7 @@ curl -X POST http://localhost:9696/predict -H 'Content-Type: application/json' -
 ```
 
 ```json
-{"death_probability": 0.469, "high_risk": true}
+{"death_probability": 0.6104, "high_risk": true}
 ```
 
 The interactive docs are at http://localhost:9696/docs, and `GET /health` is a liveness check.

@@ -107,6 +107,24 @@ There is no signal. Players who die on wave 3 come back as often as those who re
 (27% vs 30%). Models score AUC ≈ 0.5, the same as on shuffled labels. So the main task stays
 death prediction.
 
+I also tested the idea that players come back when the game felt like "I almost made it": they
+fell below 25% HP several times and recovered, and the death was not sudden. HP after every hit
+is logged, so this can be measured: the number of such recoveries, HP at the start of the fatal
+wave, and the seconds spent below half HP before death.
+
+- **First games (389 players):** no signal, each of these features gives AUC 0.47–0.53.
+- **All games (1066):** I asked whether the player plays again after this game. Experience
+  decides almost everything:
+
+  | Games played so far | 1 | 2–3 | 4–10 | 11+ |
+  |---|---|---|---|---|
+  | Play again | 30% | 63% | 85% | 94% |
+
+  Within the same experience group the "almost made it" features again give AUC 0.48–0.53, and
+  every 95% CI (bootstrap over players) includes 0.5. So the effect, if any, is small (this
+  sample would show AUC ≈ 0.56 or more). The key step is from the first game to the second, and
+  the telemetry of the game itself does not explain it.
+
 ## Project structure
 
 | File | What it does |

@@ -1,0 +1,4 @@
+.venv/
+hair_classifier_v1.onnx
+hair_classifier_v1.onnx.data
+sample.jpeg

@@ -1,0 +1,8 @@
+.venv/
+data/
+runs/smoke/
+runs/**/*.onnx
+runs/**/*.pth
+runs/**/last.ckpt
+*.onnx
+__pycache__/

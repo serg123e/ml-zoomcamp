@@ -1,0 +1,10 @@
+{
+ "data": "/root/coco",
+ "out": "/runs/small-lr1e-4",
+ "size": "Small",
+ "lr": 0.0001,
+ "epochs": 80,
+ "batch": 16,
+ "patience": 20,
+ "smoke": false
+}

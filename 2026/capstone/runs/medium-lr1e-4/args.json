@@ -1,0 +1,10 @@
+{
+ "data": "/root/coco",
+ "out": "/runs/medium-lr1e-4",
+ "size": "Medium",
+ "lr": 0.0001,
+ "epochs": 80,
+ "batch": 16,
+ "patience": 20,
+ "smoke": false
+}
